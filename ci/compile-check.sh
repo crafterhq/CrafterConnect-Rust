@@ -43,7 +43,7 @@ fi
 echo "Fetching Rust managed assemblies (app $RUST_APP_ID, Managed/*.dll only)"
 printf '%s\n' 'regex:^RustDedicated_Data/Managed/[^/]+\.dll$' > "$CACHE/filelist.txt"
 "$DD_DIR/DepotDownloader" -app "$RUST_APP_ID" -os linux -filelist "$CACHE/filelist.txt" -dir "$CACHE/rust" \
-  | grep -vE '^ *[0-9.]+% ' || true
+  | grep -E '^(Depot|Total|Got|Downloading|Manifest)' || true
 test -f "$CACHE/rust/RustDedicated_Data/Managed/Assembly-CSharp.dll" \
   || { echo "Rust assemblies were not downloaded" >&2; exit 1; }
 
@@ -63,6 +63,9 @@ unzip -q -o -j "$OXIDE_ZIP" 'RustDedicated_Data/Managed/*.dll' -x 'RustDedicated
 echo "Oxide.Rust $OXIDE_VERSION over the current public Rust build: $(ls "$MANAGED" | wc -l) assemblies"
 
 CSC=$(ls -d /usr/share/dotnet/sdk/*/Roslyn/bincore/csc.dll | sort -V | tail -1)
+# Oxide.References.dll carries its own Newtonsoft.Json; referencing Rust's copy too makes every JSON type ambiguous
+# (CS0433). Plugins compile against Oxide's, so drop Rust's.
+rm -f "$MANAGED/Newtonsoft.Json.dll"
 REFS=()
 for dll in "$MANAGED"/*.dll; do REFS+=("-r:$dll"); done
 
