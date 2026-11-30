@@ -77,3 +77,11 @@ for platform in OXIDE CARBON; do
     "${REFS[@]}" "$PLUGIN"
 done
 echo "Rust plugin compiles against Rust + Oxide.Rust $OXIDE_VERSION"
+
+# The optional WebSocket extension (rust/extension): a normal assembly, not sandboxed, loaded by Oxide from
+# RustDedicated_Data/Managed/Oxide.Ext.CrafterConnect.dll
+EXTENSION="$HERE/../extension/Oxide.Ext.CrafterConnect.cs"
+echo "Compiling Oxide.Ext.CrafterConnect.dll"
+dotnet exec "$CSC" -nologo -noconfig -nostdlib+ -target:library -langversion:9 -optimize+ \
+  -nowarn:CS1701,CS1702 -out:"$OUT/Oxide.Ext.CrafterConnect.dll" "${REFS[@]}" "$EXTENSION"
+echo "Oxide.Ext.CrafterConnect compiles against Oxide.Core $OXIDE_VERSION"
