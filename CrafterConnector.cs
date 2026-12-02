@@ -1045,7 +1045,7 @@ namespace Oxide.Plugins
         {
             if (string.IsNullOrWhiteSpace(command) || command.Length > 512) return false;
             foreach (var ch in command)
-                if (char.IsControl(ch) || ch == '\u2028' || ch == '\u2029' || ch == '\u0085') return false;
+                if (char.IsControl(ch) || ch == (char)0x2028 || ch == (char)0x2029 || ch == (char)0x0085) return false;
             return true;
         }
 
@@ -1482,7 +1482,7 @@ namespace Oxide.Plugins
             foreach (var ch in value)
             {
                 if (ch == '"' || ch == '\'' || ch == ';' || ch == '\\' || char.IsControl(ch)) return false;
-                if (ch == '\u2028' || ch == '\u2029' || ch == '\u0085') return false; // Unicode line breaks
+                if (ch == (char)0x2028 || ch == (char)0x2029 || ch == (char)0x0085) return false; // Unicode line breaks
             }
             return true;
         }

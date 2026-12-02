@@ -62,6 +62,13 @@ unzip -q -o -j "$OXIDE_ZIP" 'RustDedicated_Data/Managed/*.dll' -x 'RustDedicated
   'RustDedicated_Data/Managed/x64/*' -d "$MANAGED"
 echo "Oxide.Rust $OXIDE_VERSION over the current public Rust build: $(ls "$MANAGED" | wc -l) assemblies"
 
+# Oxide.Compiler turns \uXXXX escapes in the plugin source into raw characters before compiling, so an escaped
+# line separator inside a char or string literal breaks the build on real servers (#786) while Roslyn accepts it here
+if grep -n '\\u[0-9A-Fa-f]\{4\}' "$PLUGIN"; then
+  echo "rust/CrafterConnector.cs: use (char)0xXXXX instead of \\uXXXX escapes (Oxide.Compiler, #786)" >&2
+  exit 1
+fi
+
 CSC=$(ls -d /usr/share/dotnet/sdk/*/Roslyn/bincore/csc.dll | sort -V | tail -1)
 # Oxide.References.dll carries its own Newtonsoft.Json; referencing Rust's copy too makes every JSON type ambiguous
 # (CS0433). Plugins compile against Oxide's, so drop Rust's.
