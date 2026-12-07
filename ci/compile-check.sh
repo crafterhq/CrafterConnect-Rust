@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compile check for rust/CrafterConnector.cs against the real Rust and Oxide assemblies, the way Oxide compiles a
-# plugin on a server. Runs inside the .NET SDK container in CI (azure-pipelines.yml); not meant for laptops.
+# plugin on a server. Runs in GitHub Actions (ci.yml / release.yml); not meant for laptops.
 #
 # Downloads only RustDedicated_Data/Managed/*.dll of the Rust dedicated server (Steam app 258550, anonymous login,
 # a few hundred MB instead of the full ~10 GB server) with DepotDownloader, then lays the Oxide.Rust release
@@ -69,7 +69,8 @@ if grep -n '\\u[0-9A-Fa-f]\{4\}' "$PLUGIN"; then
   exit 1
 fi
 
-CSC=$(ls -d /usr/share/dotnet/sdk/*/Roslyn/bincore/csc.dll | sort -V | tail -1)
+DOTNET_DIR=$(dirname "$(readlink -f "$(command -v dotnet)")")
+CSC=$(ls -d "$DOTNET_DIR"/sdk/*/Roslyn/bincore/csc.dll | sort -V | tail -1)
 # Oxide.References.dll carries its own Newtonsoft.Json; referencing Rust's copy too makes every JSON type ambiguous
 # (CS0433). Plugins compile against Oxide's, so drop Rust's.
 rm -f "$MANAGED/Newtonsoft.Json.dll"

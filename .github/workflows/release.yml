@@ -1,0 +1,75 @@
+name: release
+
+# Publishes a GitHub release when a version tag (vX.Y.Z) is pushed. The tag must point at a commit on main and match
+# the newest version in CHANGELOG.md. Nothing runs on branches or PRs (see ci.yml for those).
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check the tag
+        id: version
+        run: |
+          version=$(sed -n 's/^## \([0-9][0-9.]*\)$/\1/p' CHANGELOG.md | head -1)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the newest CHANGELOG version $version"
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on main"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/rust-cache
+          key: rust-managed-${{ hashFiles('ci/compile-check.sh') }}-${{ github.run_id }}
+          restore-keys: rust-managed-${{ hashFiles('ci/compile-check.sh') }}-
+      - name: Compile check against Rust + Oxide.Rust (OXIDE and CARBON), build the extension
+        run: ci/compile-check.sh "$RUNNER_TEMP/rust-cache" "$PWD/artifacts/rust-check"
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="## $VERSION" '$0 == v {found=1; next} found && /^## / {exit} found {print}' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error::CHANGELOG.md has no '## $VERSION' section"
+            exit 1
+          fi
+      - name: Package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          cp CrafterConnector.cs dist/
+          (cd artifacts/rust-check && zip -q "$GITHUB_WORKSPACE/dist/Oxide.Ext.CrafterConnect-$VERSION.zip" Oxide.Ext.CrafterConnect.dll)
+          ls -la dist
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/CrafterConnector.cs \
+            "dist/Oxide.Ext.CrafterConnect-$VERSION.zip" \
+            --title "CrafterConnect Rust $VERSION" \
+            --notes-file release-notes.md \
+            --verify-tag

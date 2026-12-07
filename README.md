@@ -1,10 +1,50 @@
-# Crafter Connector for Rust (uMod / Oxide, Carbon)
+# CrafterConnect for Rust
 
-Delivers Crafter store purchases to a Rust server. Protocol: backend `docs/architecture/game-connectors.md`.
+Crafter store connector for Rust (uMod / Oxide, Carbon). It delivers purchases from your [Crafter](https://crafter.net.tr) store to
+your game server in real time over WebSocket (automatic HTTP long-poll fallback), with online-only delivery and
+exactly-once command execution.
+
+**Requires:** Rust server with uMod / Oxide or Carbon.
+
+## Install
+
+Download the files from [GitHub Releases](https://github.com/crafterhq/CrafterConnect-Rust/releases/latest):
+
+| File | Where it goes |
+| :-- | :-- |
+| `CrafterConnector.cs` | `oxide/plugins/` (Carbon: `carbon/plugins/`) |
+| `Oxide.Ext.CrafterConnect-1.1.0.zip` (optional, Oxide only) | unzip into `RustDedicated_Data/Managed/`, restart the server |
+
+## Connect
+
+1. In the Crafter panel open **Servers → Connect server**, choose Rust and copy the link code (`XXXX-XXXX`, valid
+   15 minutes, single use).
+2. Run on the **server console** (not in game):
+
+   ```
+   crafter.connect XXXX-XXXX
+   ```
+
+3. `crafter.status` shows whether the server is linked and which transport it uses. The server token is stored locally;
+   keep that file private.
+
+Config file: `oxide/config/CrafterConnector.json` (Carbon: `carbon/configs/`). Every key is described under *Config* below.
+
+## Links
+
+- Documentation: https://docs.crafter.net.tr/en/guide/game-servers/rust
+- Support and store: https://crafter.net.tr
+- Releases: https://github.com/crafterhq/CrafterConnect-Rust/releases
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
+- License: [MIT](LICENSE)
+
+---
+
+Delivers Crafter store purchases to a Rust server. Protocol: Crafter game connector protocol 3.
 One file, `CrafterConnector.cs`, compiled by Oxide (or Carbon) when the server loads it, plus the optional
 `Oxide.Ext.CrafterConnect.dll` for the WebSocket transport on Oxide (see below).
 
-## Install
+## Install in detail
 
 1. Install [uMod / Oxide](https://umod.org/games/rust) or [Carbon](https://carbonmod.gg/) on the server.
 2. Copy `CrafterConnector.cs` to `oxide/plugins/` (Carbon: `carbon/plugins/`). It loads automatically.
@@ -27,7 +67,7 @@ Oxide compiles plugins in a sandbox without `System.Net`, so on Oxide the WebSoc
 without it the plugin delivers over HTTP long-poll (purchases still arrive within about a second, with more requests
 and without the backend's live status requests).
 
-1. Take `Oxide.Ext.CrafterConnect.dll` from the CI artifact (`connectors/rust/`).
+1. Take `Oxide.Ext.CrafterConnect-1.1.0.zip` from the latest GitHub release and unzip it.
 2. Copy it to `RustDedicated_Data/Managed/` (next to `Oxide.Core.dll`).
 3. Restart the server (extensions load at start-up, not on `oxide.reload`). The console shows
    `Loaded extension CrafterConnect v1.0.0 by Crafter`.
@@ -54,7 +94,7 @@ sandbox for other plugins and never logs the token.
 
 ## Transport
 
-With the extension (Oxide) or on Carbon the connector talks to Crafter over **WebSocket protocol 3** (backend `docs/architecture/game-connectors.md` section 9)
+With the extension (Oxide) or on Carbon the connector talks to Crafter over **WebSocket protocol 3** (protocol 3)
 and falls back to **HTTP long-poll** by itself:
 
 - Start: WebSocket to `wss://<api>/website/plugin/wss?protocol=3` with the token in the `Authorization` header (never
@@ -90,39 +130,3 @@ Executed command ids are kept in `oxide/data/CrafterConnector/executed.json` so 
 ## Logs
 
 Logs start with `[Crafter]` and show only the first 8 characters of the token.
-
-## Manual smoke test (dev)
-
-Run before a release, on a throwaway server. Needs a dev store with the Rust flag on and a Steam account linked to the
-buyer account.
-
-1. **Server.** SteamCMD, anonymous: `app_update 258550 validate` (Rust dedicated server, ~15 GB disk, 8 GB RAM for a
-   small map, e.g. `+server.worldsize 1000 +server.seed 1 +server.maxplayers 10`). Unzip the Oxide.Rust (or Carbon)
-   release over the server folder. `oxide.version` (Carbon: `c.version`) answers on the console.
-2. **Plugin.** Copy `CrafterConnector.cs` to `oxide/plugins/`. Expect `Loaded plugin Crafter Connector v1.1.0 by Crafter`
-   and `[Crafter] Not linked yet. Create a link code in the Crafter panel and run: crafter.connect <CODE>`.
-3. **Config.** In `oxide/config/CrafterConnector.json` set `"apiUrl": "https://dev-api.crafter.net.tr"` and
-   `"debug": true`, then `oxide.reload CrafterConnector`.
-4. **Link.** dev-app.crafter.net.tr → the store → *Servers → Connect server* → Rust → copy the code. On the server
-   console (or RCON): `crafter.connect <CODE>`. Expect `[Crafter] Linked to store "<store>" (token cct_xxxx...)` and
-   `[Crafter] Delivery started (token cct_xxxx..., transport websocket with http fallback, online-only True)` and
-   `[Crafter] Connected over WebSocket (session ws_...)` (Oxide without the extension: `transport http long-poll`). The panel shows the server
-   online within ~30 s. The token is in the config file only, never in the console log.
-5. **Product.** Create a test product on that server with the command `inventory.giveto {steamid64} wood 100`.
-6. **Purchase.** Join the server, buy the product on the dev storefront (test payment). Within a second:
-   100 wood in your inventory, `[Crafter] Delivered cmd_...`. The order shows as
-   delivered.
-7. **Online-only.** Leave, buy again: nothing runs. Join: it runs right away.
-8. **Exactly once.** `oxide.reload CrafterConnector` right after a delivery: the command does not run again
-   (`oxide/data/CrafterConnector/executed.json` holds its id).
-9. **Revoke.** Delete the server in the panel: one `[Crafter] The server token was revoked ...` line, nothing reconnects.
-10. **Without the extension.** Remove `Oxide.Ext.CrafterConnect.dll`, restart: one warning that it is not installed,
-    purchases still arrive over HTTP long-poll.
-
-## CI
-
-`rust/ci/compile-check.sh` compiles this file in CI against the current public Rust build's managed assemblies (only
-`RustDedicated_Data/Managed/*.dll`, fetched anonymously from Steam with DepotDownloader and cached on the agent) plus
-the pinned Oxide.Rust release, once with `OXIDE` and once with `CARBON` defined, and builds
-`Oxide.Ext.CrafterConnect.dll` against the same references. Bump `oxideVersion` in
-`azure-pipelines.yml` after a Rust force-wipe update.
