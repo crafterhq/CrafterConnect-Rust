@@ -1,6 +1,6 @@
 # CrafterConnect for Rust
 
-Crafter store connector for Rust (uMod / Oxide, Carbon). It delivers purchases from your [Crafter](https://crafter.net.tr) store to
+Crafter store connector for Rust (uMod / Oxide, Carbon). It delivers purchases from your [Crafter](https://crafter.so) store to
 your game server in real time over WebSocket (automatic HTTP long-poll fallback), with online-only delivery and
 exactly-once command execution.
 
@@ -32,8 +32,8 @@ Config file: `oxide/config/CrafterConnector.json` (Carbon: `carbon/configs/`). E
 
 ## Links
 
-- Documentation: https://docs.crafter.net.tr/en/guide/game-servers/rust
-- Support and store: https://crafter.net.tr
+- Documentation: https://docs.crafter.so/en/guide/game-servers/connectors
+- Support and store: https://crafter.so
 - Releases: https://github.com/crafterhq/CrafterConnect-Rust/releases
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 - License: [MIT](LICENSE)
